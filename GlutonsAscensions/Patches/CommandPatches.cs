@@ -2,6 +2,7 @@ using GlutonsAscensions.Helpers;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.DevConsole;
 using MegaCrit.Sts2.Core.DevConsole.ConsoleCommands;
+using MegaCrit.Sts2.Core.Entities.Ascension;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Saves;
 
@@ -17,28 +18,41 @@ public static class CommandPatches {
         if (!int.TryParse(ascensions[0], out var ascensionLevel)) {
             throw new ArgumentException($"[GlutonsAscensions] Invalid ascension level ({ascensions[0]}), expected integer");
         }
-        if (ascensionLevel > GlutonsAscensionLevel.MaxAscensionAllowed) {
-            throw new ArgumentException($"[GlutonsAscensions] Ascension level ({ascensionLevel}) is greater than the maximum allowed ({GlutonsAscensionLevel.MaxAscensionAllowed})");
+        if (ascensionLevel < 0) {
+            throw new ArgumentException($"[GlutonsAscensions] Ascension level ({ascensionLevel}) is negative");
         }
 
         var progress = SaveManager.Instance.Progress;
         
         if (ascensions.Count > 1) {
             var target = ascensions[1];
-            if (target == "MULTIPLAYER") {
-                progress.MaxMultiplayerAscension = Math.Max(progress.MaxMultiplayerAscension, ascensionLevel);
-            } else if (ModelDb.AllCharacters.FirstOrDefault(character => character.Id.Entry == target) is { } targetCharacter) {
-                var characterStats = progress.GetOrCreateCharacterStats(targetCharacter.Id);
-                characterStats.MaxAscension = Math.Max(characterStats.MaxAscension, ascensionLevel);
+            if (target == "BLITZ") {
+                if (ascensionLevel > GlutonsAscensionLevel.MaxBlitzAscensionAllowed) {
+                    throw new ArgumentException($"[GlutonsAscensions] Ascension level ({ascensionLevel}) is greater than the maximum allowed ({GlutonsAscensionLevel.MaxBlitzAscensionAllowed})");
+                }
+                progress.BetaCompatMaxBlitzAscension = ascensionLevel;
             } else {
-                throw new ArgumentException($"[GlutonsAscensions] Invalid target character ({target}), expected MULTIPLAYER or character ID");
+                if (ascensionLevel > GlutonsAscensionLevel.MaxAscensionAllowed) {
+                    throw new ArgumentException($"[GlutonsAscensions] Ascension level ({ascensionLevel}) is greater than the maximum allowed ({GlutonsAscensionLevel.MaxAscensionAllowed})");
+                }
+                
+                if (target == "MULTIPLAYER") {
+                    progress.MaxMultiplayerAscension = ascensionLevel;
+                } else {
+                    if (ModelDb.AllCharacters.FirstOrDefault(character => character.Id.Entry == target) is not { } targetCharacter) {
+                        throw new ArgumentException($"[GlutonsAscensions] Invalid target character ({target}), expected MULTIPLAYER, BLITZ, or character ID");
+                    }
+                    var characterStats = progress.GetOrCreateCharacterStats(targetCharacter.Id);
+                    characterStats.MaxAscension = ascensionLevel;
+                }
             }
         } else {
-            progress.MaxMultiplayerAscension = Math.Max(progress.MaxMultiplayerAscension, ascensionLevel);
+            progress.MaxMultiplayerAscension = Math.Min(GlutonsAscensionLevel.MaxAscensionAllowed, ascensionLevel);
+            progress.BetaCompatMaxBlitzAscension = Math.Min(GlutonsAscensionLevel.MaxBlitzAscensionAllowed, ascensionLevel);
             
             foreach (var character in ModelDb.AllCharacters) {
                 var characterStats = progress.GetOrCreateCharacterStats(character.Id);
-                characterStats.MaxAscension = Math.Max(characterStats.MaxAscension, ascensionLevel);
+                characterStats.MaxAscension = Math.Min(GlutonsAscensionLevel.MaxAscensionAllowed, ascensionLevel);
             }
         }
 
@@ -48,15 +62,16 @@ public static class CommandPatches {
     [HarmonyPatch(nameof(UnlockConsoleCmd.GetArgumentCompletions))]
     [HarmonyPrefix]
     private static bool GetAscensionLevelAndTargetCompletions(UnlockConsoleCmd __instance, string[] args, ref CompletionResult __result) {
-        if (!__instance.CmdName.Equals("unlock", StringComparison.OrdinalIgnoreCase) || 
-            args.Length < 2 ||
-            !args[0].Equals("ascensions", StringComparison.OrdinalIgnoreCase))
-        { 
+        if (!__instance.CmdName.Equals("unlock", StringComparison.OrdinalIgnoreCase)
+            || args.Length < 2
+            || !args[0].Equals("ascensions", StringComparison.OrdinalIgnoreCase)
+        ) { 
             return HarmonyExtensions.PrefixRunOriginal;
         }
 
         var candidates = args.Length switch {
             2 => Enumerable.Range(1, GlutonsAscensionLevel.MaxAscensionAllowed).Select(i => i.ToString()),
+            3 when BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113) => ModelDb.AllCharacters.Select(c => c.Id.Entry).AddItem("MULTIPLAYER").AddItem("BLITZ"),
             3 => ModelDb.AllCharacters.Select(c => c.Id.Entry).AddItem("MULTIPLAYER"),
             _ => null
         };
