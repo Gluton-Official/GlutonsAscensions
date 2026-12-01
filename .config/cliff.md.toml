@@ -38,6 +38,7 @@ commit_parsers = [
     { message = "^Remove", group = "Removed" },
     { message = "^Delete", group = "Removed" },
     { message = "^Fix", group = "Fixed" },
+    { message = "^Reword", group = "Fixed" },
     { message = "^Rework", group = "Changed" },
     { message = "^Change", group = "Changed" },
     { message = "^Bump", skip = true },
