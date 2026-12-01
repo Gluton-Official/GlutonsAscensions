@@ -19,7 +19,7 @@ STS2 mod that adds 10 new ascensions and 5 new Blitz ascensions.
 | 17    | Plundered       | Marked Treasure rooms are empty.                                   | Spoils chest still contains bonus gold, Silver Crucible will only affect non-marked Treasure rooms                               |
 | 18    | Cold Comfort    | Ancients only heal up to 30% of your max HP between acts.          | Max heal is equivalent to base rest site healing                                                                                 |
 | 19    | Unprepared      | Draw 1 less card at the start of each combat.                      |                                                                                                                                  |
-| 20    | Locked-In       | Your starting deck gains Eternal.                                  | Includes all cards gained during Neow/Floor 1, some events or their options are disabled if your entire deck is eternal          |
+| 20    | Locked-In       | Your deck becomes Eternal after Neow.                              | Cards can be removed or transformed during Neow, some events or their options are disabled if your entire deck is eternal        |
 
 ### Blitz Ascensions
 
@@ -29,7 +29,7 @@ STS2 mod that adds 10 new ascensions and 5 new Blitz ascensions.
 | 7     | Volatile Vials            | Potions become Inert after a combat or so.                                               | Inert potions have no effect when used. Number of combats depends on potion rarity: Rare/Event - 3, Uncommon - 2, Other - 1 |
 | 8     | Short Supply/Cold Comfort | Ancients only offer 2 relics and only heal up to 30% of your max HP between acts.        | Max heal is equivalent to base rest site healing                                                                            |
 | 9     | Unprepared/Rushed         | Draw 1 less card at the start of each combat and pick only 1 relic from Treasure Chests. |                                                                                                                             |                                                                                                                                          |
-| 10    | Locked-In                 | Your starting deck gains Eternal.                                                        | Includes all cards gained during Neow/Floor 1, some events or their options are disabled if your entire deck is eternal     |
+| 10    | Locked-In                 | Your deck becomes Eternal after Neow.                                                    | Some events or their options are disabled if your entire deck is eternal                                                    |
 
 > [!IMPORTANT]
 > 

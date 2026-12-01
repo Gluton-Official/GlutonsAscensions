@@ -17,7 +17,7 @@
   "LEVEL_COLDCOMFORT.title": "Cold Comfort",
   "LEVEL_UNPREPARED.description": "Draw 1 less card at the start of each combat.",
   "LEVEL_UNPREPARED.title": "Unprepared",
-  "LEVEL_LOCKEDIN.description": "Your starting deck gains [gold]Eternal[/gold].",
+  "LEVEL_LOCKEDIN.description": "Your deck becomes [gold]Eternal[/gold] after Neow.",
   "LEVEL_LOCKEDIN.title": "Locked-In",
   "LEVEL_TORNRUG_BLITZ.description": "The Merchant offers 1 less ware and allows 1 less choice.",
   "LEVEL_TORNRUG_BLITZ.title": "Torn Rug",
@@ -27,6 +27,6 @@
   "LEVEL_SHORTSUPPLY_COLDCOMFORT_BLITZ.title": "Short Supply/Cold Comfort",
   "LEVEL_UNPREPARED_RUSHED_BLITZ.description": "Draw 1 less card at the start of each combat and pick only 1 relic from Treasure Chests.",
   "LEVEL_UNPREPARED_RUSHED_BLITZ.title": "Unprepared/Rushed",
-  "LEVEL_LOCKEDIN_BLITZ.description": "Your starting deck gains [gold]Eternal[/gold].",
+  "LEVEL_LOCKEDIN_BLITZ.description": "Your deck becomes [gold]Eternal[/gold] after Neow.",
   "LEVEL_LOCKEDIN_BLITZ.title": "Locked-In"
 }
