@@ -36,6 +36,8 @@ public static class ReflectionExtensions {
                 return $"{baseName}<{string.Join(", ", argumentNames)}>";
             }
         }
+        
+        public int ParseEnum(string value) => (int) Enum.Parse(type, value);
     }
 
     extension(MethodBase baseMethod) {

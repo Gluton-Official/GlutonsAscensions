@@ -7,8 +7,11 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Events;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Enchantments;
@@ -16,6 +19,7 @@ using MegaCrit.Sts2.Core.Models.Events;
 using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Runs;
+using Label = System.Reflection.Emit.Label;
 
 namespace GlutonsAscensions.Patches.AscensionLevels;
 
@@ -28,25 +32,259 @@ public class LockedInPatches {
     private static readonly Dictionary<Type, Type> EventTransformPairs = new() {
         [typeof(Dowsing)] = typeof(Abundance),
     };
+
+    private static void MakeDeckEternal(Player? player) {
+        foreach (var card in player?.Deck.Cards ?? []) {
+            card.AddKeyword(CardKeyword.Eternal);
+            LockedInEternalCards[card] = true;
+        }
+    }
     
     [HarmonyPatch(typeof(AncientEventModel), nameof(AncientEventModel.Done))]
     [HarmonyPrefix]
     static void FinalizeStartingDeckAsEternal(AncientEventModel __instance) {
         if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
 
-        // Must be first Act
-        if (__instance.Owner?.RunState.CurrentActIndex == 0) {
-            foreach (var card in __instance.Owner?.Deck.Cards ?? []) {
-                card.AddKeyword(CardKeyword.Eternal);
-                LockedInEternalCards[card] = true;
+        if (__instance.Owner is not { } player) return;
+
+        // Must be the ancient in the first Act
+        if (player.RunState.CurrentActIndex == 0) {
+            MakeDeckEternal(player);
+        }
+    }
+
+    [HarmonyPatch]
+    static class BlitzOptionSelectedLockedInBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool SupportsBlitz() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
+
+        // [HarmonyPatch(typeof(Neow), "OnBlitzOptionSelected")]
+        // [HarmonyPostfix]
+        // static void TARGET_METHODPostfix(Neow __instance) {
+        //     if (!GlutonsAscensionLevel.Blitz.LockedIn.HasAscension()) return;
+        //     if (!__instance.IsFinished) return;
+        //     
+        //     MakeDeckEternal(__instance.Owner);
+        // }
+
+        [HarmonyPatch(typeof(Neow), "OnBlitzOptionSelected", MethodType.Async)]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> FinalizeStartingDeckAsEternal(IEnumerable<CodeInstruction> instructions, ILGenerator generator) {
+            var codeMatcher = new CodeMatcher(instructions, generator);
+        
+            // call         instance void MegaCrit.Sts2.Core.Models.EventModel::SetEventFinished(class MegaCrit.Sts2.Core.Localization.LocString)
+            codeMatcher
+                .MatchStartForward(
+                    CodeMatch.Calls(AccessTools.Method(typeof(EventModel), nameof(EventModel.SetEventFinished)))
+                )
+                .ThrowIfInvalid("Could not find call to EventModel.SetEventFinished");
+
+            codeMatcher
+                .MatchEndBackwards(
+                    CodeMatch.Branches()
+                )
+                .ThrowIfInvalid("Could not find branch opcode");
+            
+            var setEventFinishedBlockStart = codeMatcher.Advance().Instruction;
+            var neowInstanceLocalIndex = setEventFinishedBlockStart.LocalIndex();
+            var setEventFinishedBlockLabels = setEventFinishedBlockStart.ExtractLabels();
+        
+            codeMatcher
+                .Insert(
+                    CodeInstruction.LoadLocal(neowInstanceLocalIndex),
+                    CodeInstruction.Call(AccessTools.PropertyGetter(typeof(Neow), nameof(Neow.Owner))),
+                    CodeInstruction.Call(() => MakeDeckEternal(null!))
+                )
+                .CreateLabelWithOffsets(0, out var noNeowModifiersLabel);
+           
+            codeMatcher
+                .SearchBackwards(instruction =>
+                    instruction.Branches(out var branchLabel)
+                        && branchLabel is not null
+                        && setEventFinishedBlockLabels.Contains((Label) branchLabel)
+                )
+                .ThrowIfInvalid($"Could not find branch opcode with any labels of {setEventFinishedBlockLabels.Join()}")
+                .Instruction.operand = noNeowModifiersLabel;
+        
+            return codeMatcher.Instructions();
+        }
+    }
+    
+    [HarmonyPatch]
+    static class BlitzModifierOptionSelectedLockedInBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool SupportsBlitz() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
+        
+        // [HarmonyPatch(typeof(Neow), "OnModifierOptionSelected")]
+        // [HarmonyPostfix]
+        // static void TARGET_METHODPostfix(Neow __instance) {
+        //     if (!GlutonsAscensionLevel.Blitz.LockedIn.HasAscension()) return;
+        //     if (!__instance.IsFinished) return;
+        //     
+        //     MakeDeckEternal(__instance.Owner);
+        // }
+
+        [HarmonyPatch(typeof(Neow), "OnModifierOptionSelected", MethodType.Async)]
+        [HarmonyTranspiler]
+        static IEnumerable<CodeInstruction> FinalizeStartingDeckAsEternal(IEnumerable<CodeInstruction> instructions) {
+            var codeMatcher = new CodeMatcher(instructions);
+        
+            // call         instance void MegaCrit.Sts2.Core.Models.EventModel::SetEventFinished(class MegaCrit.Sts2.Core.Localization.LocString)
+            codeMatcher
+                .MatchStartForward(
+                    CodeMatch.Calls(AccessTools.Method(typeof(EventModel), nameof(EventModel.SetEventFinished)))
+                )
+                .ThrowIfInvalid("Could not find call to EventModel.SetEventFinished");
+                
+            codeMatcher
+                .MatchEndBackwards(
+                    CodeMatch.Branches()
+                )
+                .ThrowIfInvalid("Could not find branch opcode")
+                .Advance();
+            
+            var neowLocalIndex = codeMatcher.Instruction.LocalIndex();
+
+            codeMatcher
+                .InsertAndAdvance(
+                    CodeInstruction.LoadLocal(neowLocalIndex),
+                    CodeInstruction.Call(AccessTools.PropertyGetter(typeof(Neow), nameof(Neow.Owner))),
+                    CodeInstruction.Call(() => MakeDeckEternal(null!))
+                );
+        
+            return codeMatcher.Instructions();
+        }
+    }
+    
+    private static readonly Type?[] EntryTypesToDisableIfAllEternal = [
+        BetaCompatHelpers.BlitzMerchantCardRemovalEntryType,
+        BetaCompatHelpers.BlitzMerchantCardTransformEntryType,
+    ];
+
+    private static void UpdateBlitzMerchantEntries(MerchantInventory merchantInventory) {
+        var hasRemovableCards = merchantInventory.Player.HasRemovableCards();
+        foreach (var blitzMerchantEntry in merchantInventory.BetaCompatBlitzEntries) {
+            if (!EntryTypesToDisableIfAllEternal.Contains(blitzMerchantEntry.GetType())) continue;
+            
+            if (hasRemovableCards) {
+                if (!BetaCompatHelpers.BlitzMerchantEntryStatusProperty.TryGetValue(blitzMerchantEntry, out var status)) continue;
+                if (status != (int) BetaCompatHelpers.BlitzEntryStatusDisabled!) continue;
+                if (merchantInventory.BetaCompatBlitzChoicesRemaining > 0) {
+                    BetaCompatHelpers.BlitzMerchantEntryStatusProperty.TrySetValue(blitzMerchantEntry, (int) BetaCompatHelpers.BlitzEntryStatusAvailable!);
+                }
+            } else {
+                BetaCompatHelpers.BlitzMerchantEntrySetDisabledMethod.Invoke(blitzMerchantEntry);
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    static class BlitzMerchantDisableTransformAndRemoveEntiresOnUpdateBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool Prepare() => BetaCompatHelpers.SupportsBlitz();
+
+        [HarmonyPatch(typeof(MerchantInventory), "UpdateEntries")]
+        [HarmonyPrefix]
+        static void UpdateEntriesPrefix(MerchantInventory __instance) {
+            if (!GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
+            
+            UpdateBlitzMerchantEntries(__instance);
+        }
+    }
+
+    [HarmonyPatch]
+    static class BlitzMerchantDisableTransformAndRemoveEntiresOnSetupBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool Prepare() => BetaCompatHelpers.SupportsBlitz();
+
+        [HarmonyPatch(typeof(MerchantInventory), nameof(MerchantInventory.Setup))]
+        [HarmonyPostfix]
+        static void SetupPostfix(MerchantInventory __instance) {
+            if (!GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
+            
+            UpdateBlitzMerchantEntries(__instance);
+        }
+    }
+
+    [HarmonyPatch]
+    static class BlitzMerchantSlotReEnableEntryVisualsBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool Prepare() => BetaCompatHelpers.SupportsBlitz();
+
+        [HarmonyTargetMethod]
+        static MethodBase Target() => AccessTools.DeclaredMethod(BetaCompatHelpers.NBlitzMerchantSlotType, "UpdateVisual");
+
+        [HarmonyPostfix]
+        static void UpdateVisualPostfix(Control __instance) {
+            if (!GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
+
+            if (!BetaCompatHelpers.NBlitzMerchantSlotAlreadyDisabled.TryGetValue(__instance, out var alreadyDisabled)) return;
+            if (!BetaCompatHelpers.NBlitzMerchantSlotBlitzEntry.TryGetValue(__instance, out var blitzEntry)) return;
+            if (!BetaCompatHelpers.BlitzMerchantEntryStatusProperty.TryGetValue(blitzEntry, out var status)) return;
+
+            if (alreadyDisabled) {
+                if (!BetaCompatHelpers.NBlitzMerchantSlotHitbox.TryGetValue(__instance, out var hitbox)) return;
+                if (status == (int) BetaCompatHelpers.BlitzEntryStatusAvailable!) {
+                    hitbox.MouseFilter = Control.MouseFilterEnum.Stop;
+                    if (!BetaCompatHelpers.NBlitzMerchantSlotAlreadyDisabled.TrySetValue(__instance, false)) return;
+                    __instance.FocusMode = Control.FocusModeEnum.All;
+                    __instance.Modulate = Colors.White;
+                } else if (status == (int) BetaCompatHelpers.BlitzEntryStatusDisabled!
+                    && RunManager.Instance.MerchantSynchronizer.GetLocalInventory().BetaCompatBlitzChoicesRemaining > 0
+                ) {
+                    hitbox.MouseFilter = Control.MouseFilterEnum.Stop;
+                    __instance.FocusMode = Control.FocusModeEnum.All;
+                }
             }
         }
     }
     
+    [HarmonyPatch]
+    static class BlitzMerchantEntryDisabledHoverTipBetaCompatPatch {
+        [HarmonyPrepare]
+        static bool Prepare() => BetaCompatHelpers.SupportsBlitz();
+
+        [HarmonyTargetMethod]
+        static MethodBase Target() => AccessTools.DeclaredPropertyGetter(BetaCompatHelpers.BlitzMerchantEntryType, "ExtraHoverTips");
+
+        [HarmonyPostfix]
+        static void AddDisabledToExtraHoverTips(MerchantEntry __instance, ref IEnumerable<IHoverTip> __result) {
+            if (!GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
+            
+            if (!BetaCompatHelpers.BlitzMerchantEntryStatusProperty.TryGetValue(__instance, out var status)) return;
+            if (!BetaCompatHelpers.BlitzMerchantEntryMerchantEntryTypeProperty.TryGetValue(__instance, out var merchantEntryType)) return;
+
+            // TODO: debug not appearing
+            if (status == (int) BetaCompatHelpers.BlitzEntryStatusDisabled!
+                && RunManager.Instance.MerchantSynchronizer.GetLocalInventory().BetaCompatBlitzChoicesRemaining > 0
+            ) {
+                GlutonsAscensionsMod.Logger.Info($"Adding disabled entry to extra hover tips for {BetaCompatHelpers.BlitzMerchantEntryTypeType!.GetEnumName(merchantEntryType)}");
+                
+                string? disabledEntryType = null;
+                if (merchantEntryType == (int) BetaCompatHelpers.BlitzMerchantEntryTypeCardRemoval!) {
+                    disabledEntryType = "CARD_REMOVAL";
+                }
+                if (merchantEntryType == (int) BetaCompatHelpers.BlitzMerchantEntryTypeCardTransform!) {
+                    disabledEntryType = "CARD_TRANSFORM";
+                }
+                if (disabledEntryType is null) return;
+                
+                GlutonsAscensionsMod.Logger.Info($"Entry type: {disabledEntryType}");
+                    
+                var disabledHoverTip = new HoverTip(
+                    GlutonsAscensionsMod.ModLocString("static_hover_tips", "DISABLED_BLITZ_ENTRY.title"), 
+                    GlutonsAscensionsMod.ModLocString("static_hover_tips", $"DISABLED_BLITZ_ENTRY_{disabledEntryType}.description")
+                );
+                disabledHoverTip.SetIsDebuff(true);
+                __result = __result.Append(disabledHoverTip);
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(ArchaicTooth), nameof(ArchaicTooth.GetTranscendenceTransformedCard))]
     [HarmonyPostfix]
     static void AddEternalAfterTranscending(CardModel starterCard, ref CardModel __result) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
 
         if (LockedInEternalCards[starterCard]) {
             __result.AddKeyword(CardKeyword.Eternal);
@@ -110,7 +348,7 @@ public class LockedInPatches {
     [HarmonyPatch(typeof(CardCmd), nameof(CardCmd.Transform), typeof(CardModel), typeof(CardModel), typeof(CardPreviewStyle))]
     [HarmonyPrefix]
     static void TransformPrefix(CardModel original, CardModel replacement) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
 
         if (EventTransformPairs.GetValueOrDefault(original.GetType()) == replacement.GetType() && LockedInEternalCards[original]) {
             original.RemoveKeyword(CardKeyword.Eternal);
@@ -122,7 +360,7 @@ public class LockedInPatches {
     [HarmonyPatch(typeof(CardCmd), nameof(CardCmd.Transform), typeof(CardModel), typeof(CardModel), typeof(CardPreviewStyle))]
     [HarmonyPostfix]
     static void TransformPostfix(CardModel original, CardModel replacement, Task<CardPileAddResult?> __result) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
 
         if (__result.Result?.success != true) return;
         
@@ -132,7 +370,7 @@ public class LockedInPatches {
     }
     
     private static CardModel? RemoveEternal(CardModel? card) {
-        if (GlutonsAscensionLevel.LockedIn.HasAscension() && card is not null) {
+        if ((GlutonsAscensionLevel.LockedIn.HasAscension() || GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) && card is not null) {
             card.RemoveKeyword(CardKeyword.Eternal);
         }
         return card;
@@ -147,7 +385,7 @@ public class LockedInPatches {
     [HarmonyPatch(typeof(RunState), nameof(RunState.CloneCard))]
     [HarmonyPostfix]
     static void PreserveEternalForClonedCard(CardModel mutableCard, ref CardModel __result) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
 
         if (mutableCard.Keywords.Contains(CardKeyword.Eternal)) {
             __result.AddKeyword(CardKeyword.Eternal);
@@ -163,7 +401,8 @@ public class LockedInPatches {
         }
     }
     
-    private static readonly PropertyInfo _isLockedProperty = AccessTools.Property(typeof(EventOption), nameof(EventOption.IsLocked)) ?? throw new Exception("[GlutonsAscensions] Unable to get NumOfShops property");
+    private static readonly PropertyInfo _isLockedProperty = AccessTools.Property(typeof(EventOption), nameof(EventOption.IsLocked)) 
+        ?? throw new Exception("[GlutonsAscensions] Unable to get NumOfShops property");
 
     private static readonly Dictionary<Type, List<(string, EventRequirements)>> _disablableEventOptions = new() {
         [typeof(AromaOfChaos)] = [("LET_GO", new EventRequirements().RemovableCard())],
@@ -183,7 +422,7 @@ public class LockedInPatches {
     [HarmonyPatch(typeof(EventModel), "SetEventState")]
     [HarmonyPrefix]
     static void DisableEventOptions(EventModel __instance, ref IEnumerable<EventOption> eventOptions) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
         
         var eventModelType = __instance.GetType()!;
         
@@ -214,7 +453,7 @@ public class LockedInPatches {
 
         [HarmonyPostfix]
         static void IsAllowedPostfix(EventModel __instance, IRunState runState, ref bool __result) {
-            if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
+            if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
             
             var eventModelType = __instance.GetType()!;
 

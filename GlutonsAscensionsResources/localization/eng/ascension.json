@@ -18,5 +18,15 @@
   "LEVEL_UNPREPARED.description": "Draw 1 less card at the start of each combat.",
   "LEVEL_UNPREPARED.title": "Unprepared",
   "LEVEL_LOCKEDIN.description": "Your starting deck gains [gold]Eternal[/gold].",
-  "LEVEL_LOCKEDIN.title": "Locked-In"
+  "LEVEL_LOCKEDIN.title": "Locked-In",
+  "LEVEL_TORNRUG_BLITZ.description": "The Merchant offers 1 less ware and allows 1 less choice.",
+  "LEVEL_TORNRUG_BLITZ.title": "Torn Rug",
+  "LEVEL_VOLATILEVIALS_BLITZ.description": "Potions become [gold]Inert[/gold] after a combat or so.",
+  "LEVEL_VOLATILEVIALS_BLITZ.title": "Volatile Vials",
+  "LEVEL_SHORTSUPPLY_COLDCOMFORT_BLITZ.description": "Ancients only offer [blue]2[/blue] relics and only heal up to [blue]30%[/blue] of your max HP between acts.",
+  "LEVEL_SHORTSUPPLY_COLDCOMFORT_BLITZ.title": "Short Supply/Cold Comfort",
+  "LEVEL_UNPREPARED_RUSHED_BLITZ.description": "Draw 1 less card at the start of each combat and pick only 1 relic from Treasure Chests.",
+  "LEVEL_UNPREPARED_RUSHED_BLITZ.title": "Unprepared/Rushed",
+  "LEVEL_LOCKEDIN_BLITZ.description": "Your starting deck gains [gold]Eternal[/gold].",
+  "LEVEL_LOCKEDIN_BLITZ.title": "Locked-In"
 }

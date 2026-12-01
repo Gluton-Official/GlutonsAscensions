@@ -3,5 +3,8 @@
   "GLUTONSASCENSIONS-VOLATILE_POTION.description": "Becomes [gold]Inert[/gold] after [blue]{Combats}[/blue] {Combats:plural:combat|combats}.",
   "GLUTONSASCENSIONS-VOLATILE_POTION.description.0": "Becomes [gold]Inert[/gold] at the end of this combat.",
   "GLUTONSASCENSIONS-INERT_POTION.title": "Inert",
-  "GLUTONSASCENSIONS-INERT_POTION.description": "Inert potions have no effect when used."
+  "GLUTONSASCENSIONS-INERT_POTION.description": "Inert potions have no effect when used.",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY.title": "Unavailable",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY_CARD_TRANSFORM.description": "No transformable cards in your [gold]Deck[/gold].",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY_CARD_REMOVAL.description": "No removable cards in your [gold]Deck[/gold]."
 }

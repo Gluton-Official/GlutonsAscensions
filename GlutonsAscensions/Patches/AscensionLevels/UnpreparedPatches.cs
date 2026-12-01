@@ -11,6 +11,7 @@ public class UnpreparedPatches {
     [HarmonyPostfix]
     static void ReduceStartOfCombatDrawCount(CombatState combatState, ref decimal __result) {
         if (!GlutonsAscensionLevel.Unprepared.HasAscension()) return;
+        if (!GlutonsAscensionLevel.Blitz.Unprepared_Rushed.HasBlitzAscension()) return;
 
         if (combatState.RoundNumber == 1) {
             __result = Math.Max(__result - 1, 0);

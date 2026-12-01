@@ -18,5 +18,15 @@
   "LEVEL_UNPREPARED.description": "每场战斗开始时抽取的卡牌减少1张。",
   "LEVEL_UNPREPARED.title": "准备不足",
   "LEVEL_LOCKEDIN.description": "你的初始卡组获得[gold]永恒[/gold]属性。",
-  "LEVEL_LOCKEDIN.title": "锁定"
+  "LEVEL_LOCKEDIN.title": "锁定",
+  "LEVEL_TORNRUG_BLITZ.description": "商家提供的商品种类减少1件，选择也减少1种。",
+  "LEVEL_TORNRUG_BLITZ.title": "破损的地毯",
+  "LEVEL_VOLATILEVIALS_BLITZ.description": "大约经过一场战斗后，药水便会[gold]惰性[/gold]",
+  "LEVEL_VOLATILEVIALS_BLITZ.title": "挥发性小瓶",
+  "LEVEL_SHORTSUPPLY_COLDCOMFORT_BLITZ.description": "古之民只提供[blue]2[/blue]个遗物，且民只间恢复最多[blue]30%[/blue]的最大生命值。",
+  "LEVEL_SHORTSUPPLY_COLDCOMFORT_BLITZ.title": "供应缺/冷酷慰藉",
+  "LEVEL_UNPREPARED_RUSHED_BLITZ.description": "每场战斗开始时抽取的卡牌减少1张，并且只能从宝箱中选择1件圣物。",
+  "LEVEL_UNPREPARED_RUSHED_BLITZ.title": "准备不足/仓促",
+  "LEVEL_LOCKEDIN_BLITZ.description": "你的初始卡组获得[gold]永恒[/gold]属性。",
+  "LEVEL_LOCKEDIN_BLITZ.title": "锁定"
 }

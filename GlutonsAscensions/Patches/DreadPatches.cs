@@ -15,7 +15,7 @@ public static class DreadPatches {
         static bool IsBeta() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
 
         [HarmonyTargetMethod]
-        static MethodBase TargetMethod() => AccessTools.Method(BetaCompatHelpers.NDreadScreenType.Type, "InitializeMultiplayerAsHost");
+        static MethodBase TargetMethod() => AccessTools.Method(BetaCompatHelpers.NDreadScreenType, "InitializeMultiplayerAsHost");
 
         [HarmonyPatch]
         [HarmonyTranspiler]
@@ -57,7 +57,7 @@ public static class DreadPatches {
         static bool IsBeta() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
 
         [HarmonyTargetMethod]
-        static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(BetaCompatHelpers.NDreadScreenType.Type, "StartNewSingleplayerRun"));
+        static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(BetaCompatHelpers.NDreadScreenType, "StartNewSingleplayerRun"));
 
         [HarmonyPatch]
         [HarmonyTranspiler]
@@ -108,7 +108,7 @@ public static class DreadPatches {
         static bool IsBeta() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
 
         [HarmonyTargetMethod]
-        static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(BetaCompatHelpers.NDreadScreenType.Type, "StartNewMultiplayerRun"));
+        static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(BetaCompatHelpers.NDreadScreenType, "StartNewMultiplayerRun"));
 
         [HarmonyPatch]
         [HarmonyTranspiler]

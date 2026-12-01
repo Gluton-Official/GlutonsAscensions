@@ -3,5 +3,8 @@
   "GLUTONSASCENSIONS-VOLATILE_POTION.description": "在[blue]{Combats}[/blue]{Combats:plural:场战斗|次战斗}后变为[gold]惰性的[/gold]。",
   "GLUTONSASCENSIONS-VOLATILE_POTION.description.0": "在此战斗结束时变为[gold]惰性的[/gold]。",
   "GLUTONSASCENSIONS-INERT_POTION.title": "惰性的",
-  "GLUTONSASCENSIONS-INERT_POTION.description": "惰性的药水在使用时不会产生任何效果。"
+  "GLUTONSASCENSIONS-INERT_POTION.description": "惰性的药水在使用时不会产生任何效果。",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY.title": "不可用",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY_CARD_TRANSFORM.description": "你的[gold]牌组[/gold]中没有可变形卡牌。",
+  "GLUTONSASCENSIONS-DISABLED_BLITZ_ENTRY_CARD_REMOVAL.description": "你的[gold]牌组[/gold]中没有可移除的卡牌。"
 }

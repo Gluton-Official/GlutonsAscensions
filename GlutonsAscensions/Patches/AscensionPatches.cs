@@ -65,18 +65,18 @@ public static class AscensionPatches {
         static bool IsBeta() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
 
         [HarmonyTargetMethod]
-        static MethodBase Target() => AccessTools.Constructor(typeof(AscensionManager), [BetaCompatHelpers.GameModeType.Type, typeof(int)]);
+        static MethodBase Target() => AccessTools.Constructor(typeof(AscensionManager), [BetaCompatHelpers.GameModeType, typeof(int)]);
 
         [HarmonyPatch]
         [HarmonyPostfix]
-        static void AscensionManagerConstructorDebugPostfix(AscensionManager __instance, int level) {
-            GlutonsAscensionsMod.Logger.Info($"AscensionManager level: {level}, ascensions: {__instance._ascensions.Join(converter: al => $"{GlutonsAscensionLevel.NameOf(al)} ({al.Level()})")}");
+        static void AscensionManagerConstructorDebugPostfix(AscensionManager __instance, int gameMode, int level) {
+            GlutonsAscensionsMod.Logger.Info($"AscensionManager level: {level}, ascensions: {__instance._ascensions.Join(converter: al => $"{GlutonsAscensionLevel.NameOf(al, gameMode)} ({al.Level()})")}");
         }
     }
 
     [HarmonyPatch]
     public class RunStateFromSerializableClampBetaCompatPatch {
-        private static readonly MethodInfo _clampToModeMethod = AccessTools.Method(typeof(AscensionManager), "ClampToMode", [BetaCompatHelpers.GameModeType.Type, typeof(int)]);
+        private static readonly MethodInfo _clampToModeMethod = AccessTools.Method(typeof(AscensionManager), "ClampToMode", [BetaCompatHelpers.GameModeType, typeof(int)]);
 
         private static int ClampToMode(GameMode gameMode, int level) => Math.Clamp(level, 0, AscensionManager.GetMaxAllowed(gameMode));  
 
@@ -201,14 +201,31 @@ public static class AscensionPatches {
         [HarmonyPatch(typeof(AscensionHelper), nameof(AscensionHelper.GetKey))]
         [HarmonyPrefix]
         static bool PatchAscensionHelperGetKey(ref string __result, int level, int gameMode) {
-            // TODO: handle Blitz ascensions
-            if (gameMode == BetaCompatHelpers.GameModeBlitz || !level.IsGlutonsAscension()) return PrefixRunOriginal;
+            if (!level.IsGlutonsAscension(gameMode)) return PrefixRunOriginal;
         
-            if (GlutonsAscensionLevel.NameOf(AscensionLevel.FromLevel(level))?.ToUpper() is { } locKey) {
-                __result = locKey;
+            if (GlutonsAscensionLevel.NameOf(AscensionLevel.FromLevel(level, gameMode), gameMode)?.ToUpper() is { } locKey) {
+                __result = gameMode == BetaCompatHelpers.GameModeBlitz ? $"{locKey}_BLITZ" : locKey;
                 return PrefixSkipOriginal;
             }
         
+            return PrefixRunOriginal;
+        }
+    }
+
+    [HarmonyPatch]
+    public class AscensionLevelGetLevelForBlitzPatch {
+        [HarmonyPrepare]
+        static bool IsBeta() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
+
+        [HarmonyTargetMethod]
+        static MethodBase Target() => AccessTools.Method(typeof(AscensionHelper), "GetLevelForBlitz");
+
+        [HarmonyPrefix]
+        static bool GetGlutonsAscensionLevelForBlitz(int blitzLevel, ref AscensionLevel __result) {
+            if (blitzLevel.IsGlutonsAscension((int) BetaCompatHelpers.GameModeBlitz!)) {
+                __result = AscensionLevel.FromLevel(blitzLevel, (int) BetaCompatHelpers.GameModeBlitz);
+                return PrefixSkipOriginal;
+            }
             return PrefixRunOriginal;
         }
     }

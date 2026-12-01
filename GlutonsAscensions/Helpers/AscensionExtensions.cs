@@ -4,7 +4,9 @@ using MegaCrit.Sts2.Core.Entities.Ascension;
 using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 
 namespace GlutonsAscensions.Helpers;
@@ -14,24 +16,32 @@ public static class AscensionExtensions {
 
     extension(AscensionLevel ascension) {
         public int Level() => (int) ascension;
-        public string RawName() => GlutonsAscensionLevel.NameOf(ascension) ?? ascension.ToString();
-        public string FormattedName() => (
-            _ascensionGetTitleMethod.Invoke(null,
-                BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113)
-                    ? [ascension.Level(), BetaCompatHelpers.GameModeNone ?? 0]
-                    : [ascension.Level()]
-            ) as LocString
+        public string RawName(int gameMode = 0) => GlutonsAscensionLevel.NameOf(ascension, gameMode) ?? ascension.ToString();
+        public string FormattedName(int gameMode = 0) => (
+            _ascensionGetTitleMethod.Invoke(null, BetaCompatHelpers.SupportsBlitz() ? [ascension.Level(), gameMode] : [ascension.Level()]) as LocString
         )!.GetFormattedText();
 
-        public static AscensionLevel FromLevel(int level) => GlutonsAscensionLevel.LevelToAscension(level) ?? (AscensionLevel) level;
+        public static AscensionLevel FromLevel(int level, int gameMode = 0) => GlutonsAscensionLevel.LevelToAscension(level, gameMode) ?? (AscensionLevel) level;
         
-        public bool IsGlutonsAscension() => GlutonsAscensionLevel.IsGlutonsAscension(ascension);
+        public bool IsGlutonsAscension(int gameMode = 0) => GlutonsAscensionLevel.IsGlutonsAscension(ascension, gameMode);
         
-        public bool HasAscension() => AscensionHelper.HasAscension(ascension);
+        public bool HasAscension() {
+            if (!BetaCompatHelpers.SupportsBlitz() || !BetaCompatHelpers.IsBlitz()) {
+                return AscensionHelper.HasAscension(ascension);
+            }
+            return false;
+        }
+
+        public bool HasBlitzAscension() {
+            if (BetaCompatHelpers.SupportsBlitz() && BetaCompatHelpers.IsBlitz()) {
+                return AscensionHelper.HasAscension(ascension);
+            }
+            return false;
+        }
     }
 
     extension(int level) {
-        public bool IsGlutonsAscension() => GlutonsAscensionLevel.IsGlutonsAscensionLevel(level);
+        public bool IsGlutonsAscension(int gameMode = 0) => GlutonsAscensionLevel.IsGlutonsAscensionLevel(level, gameMode);
     }
 
     extension(NAscensionPanel ascensionPanel) {

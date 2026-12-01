@@ -11,8 +11,8 @@ using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
-using MegaCrit.Sts2.Core.Saves;
 using static GlutonsAscensions.GlutonsAscensionsMod;
+using static GlutonsAscensions.Helpers.HarmonyExtensions;
 
 namespace GlutonsAscensions.Nodes;
 
@@ -113,8 +113,11 @@ internal partial class NAscensionLock : TextureRect {
     }
 
     private static HoverTip? CreateHoverTip(NAscensionPanel ascensionPanel) {
-        var target = ascensionPanel.BetaCompatUiMode switch {
+        object? target = ascensionPanel.BetaCompatUiMode switch {
             MultiplayerUiMode.Host => null,
+            MultiplayerUiMode.Singleplayer when 
+                ascensionPanel.BetaCompatGameMode is not null &&
+                ascensionPanel.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz => BetaCompatHelpers.GameModeBlitz,
             MultiplayerUiMode.Singleplayer when ascensionPanel.SelectedCharacter() is { } selectedCharacter => selectedCharacter,
             _ => null
         };
@@ -122,19 +125,26 @@ internal partial class NAscensionLock : TextureRect {
         if (ascensionPanel.BetaCompatUiMode is not MultiplayerUiMode.Host && target is null) return null;
         
         var description = ModLocString("main_menu_ui", "UNLOCK_ASCENSION_ARROW.description");
-        description.Add("Level", GlutonsAscensionLevel.FirstGlutonAscensionLevel);
+        description.Add("Level",
+            ascensionPanel.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz
+                ? GlutonsAscensionLevel.FirstGlutonBlitzAscensionLevel
+                : GlutonsAscensionLevel.FirstGlutonAscensionLevel
+        );
         description.Add("Target", GetTargetString(target));
         
         return new HoverTip(description);
     }
     
-    private static string GetTargetString(CharacterModel? targetCharacter) {
-        if (targetCharacter is null) {
-            var multiplayerString = new LocString("main_menu_ui", "MULTIPLAYER").GetFormattedText();
-            return $"[gold]{multiplayerString}[/gold]";
-        } else {
+    private static string GetTargetString(object? target) {
+        if (target is CharacterModel targetCharacter) {
             var bbCode = targetCharacter is RandomCharacter ? "jitter" : targetCharacter.GetAromaColorCode();
             return $"[{bbCode}]{targetCharacter.Title.GetFormattedText()}[/{bbCode}]";
+        } else if (target is int gameMode && gameMode == BetaCompatHelpers.GameModeBlitz) {
+            var blitzString = new LocString("main_menu_ui", "BLITZ.title").GetFormattedText();
+            return $"[green]{blitzString}[/green]";
+        } else {
+            var multiplayerString = new LocString("main_menu_ui", "MULTIPLAYER").GetFormattedText();
+            return $"[gold]{multiplayerString}[/gold]";
         }
     }
     
@@ -145,16 +155,21 @@ internal partial class NAscensionLock : TextureRect {
             AttachLock(rightArrow, __instance);
         }
     }
+
+    private static bool IsAtBaseMaxAscension(NAscensionPanel ascensionPanel, int gameMode = 0) {
+        var maxAscensionAllowed = gameMode == BetaCompatHelpers.GameModeBlitz
+            ? GlutonsAscensionLevel.BaseMaxBlitzAscensionAllowed 
+            : GlutonsAscensionLevel.BaseMaxAscensionAllowed;
+        return ascensionPanel.Ascension == maxAscensionAllowed
+            && ascensionPanel._maxAscension == maxAscensionAllowed;
+    }
     
     [HarmonyPatch(typeof(NAscensionPanel), nameof(NAscensionPanel.RefreshArrowVisibility))]
     [HarmonyPostfix]
     static void RefreshArrowVisibilityPostfix(NAscensionPanel __instance) {
         if (__instance._rightArrow is not NGoldArrowButton rightArrow) return;
         
-        if (__instance._arrowsVisible &&
-            __instance.Ascension == GlutonsAscensionLevel.BaseMaxAscensionAllowed &&
-            __instance._maxAscension == GlutonsAscensionLevel.BaseMaxAscensionAllowed
-        ) {
+        if (__instance._arrowsVisible && IsAtBaseMaxAscension(__instance, __instance.BetaCompatGameMode ?? 0)){
             EnableLock(rightArrow);
         } else {
             DisableLock(rightArrow);
@@ -164,21 +179,30 @@ internal partial class NAscensionLock : TextureRect {
     [HarmonyPatch(typeof(NAscensionPanel), nameof(NAscensionPanel.IncrementAscension))]
     [HarmonyPrefix]
     static bool IncrementAscensionPrefix(NAscensionPanel __instance) {
-        if (__instance.Ascension != GlutonsAscensionLevel.BaseMaxAscensionAllowed ||
-            __instance._maxAscension != GlutonsAscensionLevel.BaseMaxAscensionAllowed
-        ) {
-            return HarmonyExtensions.PrefixRunOriginal;
-        }
+        if (!IsAtBaseMaxAscension(__instance, __instance.BetaCompatGameMode ?? 0)) return PrefixRunOriginal;
+        
+        object? target = __instance.BetaCompatUiMode switch {
+            MultiplayerUiMode.Host => null,
+            MultiplayerUiMode.Singleplayer when 
+                __instance.BetaCompatGameMode is not null &&
+                __instance.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz => BetaCompatHelpers.GameModeBlitz,
+            MultiplayerUiMode.Singleplayer when __instance.SelectedCharacter() is { } selectedCharacter => selectedCharacter,
+            _ => null
+        };
+        
+        if (__instance.BetaCompatUiMode is not MultiplayerUiMode.Host && target is null) return PrefixRunOriginal;
 
         var confirmationPopup = NConfirmUnlockAscensionPopup.Create(
-            GlutonsAscensionLevel.FirstGlutonAscensionLevel,
-            GetTargetString(__instance.BetaCompatUiMode == MultiplayerUiMode.Host ? null : __instance.SelectedCharacter()),
+            __instance.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz
+                ? GlutonsAscensionLevel.FirstGlutonBlitzAscensionLevel 
+                : GlutonsAscensionLevel.FirstGlutonAscensionLevel,
+            GetTargetString(target),
             __instance
         );
         if (confirmationPopup is not null) {
             NModalContainer.Instance?.Add(confirmationPopup);
         }
             
-        return HarmonyExtensions.PrefixSkipOriginal;
+        return PrefixSkipOriginal;
     }
 }

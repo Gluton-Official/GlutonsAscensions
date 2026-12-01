@@ -22,11 +22,21 @@ namespace GlutonsAscensions.Patches.AscensionLevels;
 [HarmonyPatch]
 public class VolatileVialsPatches {
     private static readonly SavedSpireField<PotionModel, int> VolatileCombatCountdown = new(
-        potion => potion.Rarity switch {
-            PotionRarity.Uncommon => 4,
-            PotionRarity.Rare => 5,
-            PotionRarity.Event => 6,
-            _ => 3,
+        potion => {
+            if (BetaCompatHelpers.IsBlitz()) {
+                return potion.Rarity switch {
+                    PotionRarity.Uncommon => 2,
+                    PotionRarity.Rare => 3,
+                    PotionRarity.Event => 3,
+                    _ => 1,
+                };
+            }
+            return potion.Rarity switch {
+                PotionRarity.Uncommon => 4,
+                PotionRarity.Rare => 5,
+                PotionRarity.Event => 6,
+                _ => 3,
+            };
         },
         GlutonsAscensionsMod.ModNamespace(nameof(VolatileCombatCountdown))
     );
@@ -144,7 +154,11 @@ public class VolatileVialsPatches {
         potion.Model.AssertMutable();
         var label = CreateCombatCountLabel();
         potion.AddChild(label);
-        label.SetTextAutoSize(VolatileCombatCountdown[potion.Model].ToString());
+        var combats = VolatileCombatCountdown[potion.Model];
+        label.SetTextAutoSize(combats.ToString());
+        if (combats == 1) {
+            label.AddThemeColorOverride(ThemeConstants.Label.FontColor, StsColors.red);
+        }
         return label;
     }
 
@@ -184,9 +198,7 @@ public class VolatileVialsPatches {
             GlutonsAscensionsMod.ModLocString("static_hover_tips", "VOLATILE_POTION.title"),
             description
         );
-        object boxedHoverTip = volatileHoverTip;
-        _hoverTipIsDebuffProperty.SetBackingField(boxedHoverTip, true);
-        volatileHoverTip = (HoverTip) boxedHoverTip;
+        volatileHoverTip.SetIsDebuff(true);
         return [volatileHoverTip, InertPotionHoverTip];
     }
 
@@ -234,21 +246,10 @@ public class VolatileVialsPatches {
         }
     }
 
-    // [HarmonyPatch(typeof(NPotion), nameof(NPotion.Create))]
-    // [HarmonyPostfix]
-    // static void MakePotionVolatile(ref NPotion? __result) {
-    //     if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
-    //     
-    //     if (__result is not { } potion) return;
-    //
-    //     SetShader(potion, RustShader);
-    //     _ = CombatCountLabel[potion];
-    // }
-
     [HarmonyPatch(typeof(Player), nameof(Player.ResetCombatState))]
     [HarmonyPostfix]
     static void ResetCombatStatePostfix(Player __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
 
         if (!LocalContext.IsMe(__instance)) return;
         if (NRun.Instance is not { } run) return;
@@ -266,7 +267,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(Player), nameof(Player.AfterCombatEnd))]
     [HarmonyPostfix]
     static void AfterCombatEndPostfix(Player __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         foreach (var potion in __instance.Potions) {
             var combats = VolatileCombatCountdown[potion];
@@ -280,7 +281,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionContainer), nameof(NPotionContainer.Add))]
     [HarmonyPostfix]
     static void OnLoadPotion(NPotionContainer __instance, PotionModel potion, bool isInitialization) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         if (!isInitialization) return;
 
         // Check if potion was successfully added
@@ -354,7 +355,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(PotionModel), nameof(PotionModel.Discard))]
     [HarmonyPostfix]
     static void DiscardPostfix(PotionModel __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         VolatileCombatCountdown.Remove(__instance);
     }
@@ -362,23 +363,16 @@ public class VolatileVialsPatches {
     [HarmonyPatch]
     class PotionHoverTipsPatch {
         [HarmonyTargetMethods]
-        static IEnumerable<MethodBase> ExtraHoverTips() => AccessTools.DeclaredPropertyGetter(typeof(PotionModel), nameof(PotionModel.ExtraHoverTips)).FindOverrides(searchAllTypes: true);
+        static IEnumerable<MethodBase> ExtraHoverTips() => 
+            AccessTools.DeclaredPropertyGetter(typeof(PotionModel), nameof(PotionModel.ExtraHoverTips)).FindOverrides(searchAllTypes: true);
     
         [HarmonyPostfix]
         static void AddVolatileToExtraHoverTips(PotionModel __instance, ref IEnumerable<IHoverTip> __result) {
-            if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
     
             __result = __result.Concat(CreateVolatilePotionHoverTip(__instance));
         }
     }
-
-    // [HarmonyPatch(typeof(PotionModel), nameof(PotionModel.HoverTips), MethodType.Getter)]
-    // [HarmonyPostfix]
-    // static void AppendHoverTips(PotionModel __instance, ref IEnumerable<IHoverTip> __result) {
-    //     if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
-    //
-    //     __result = __result.Concat(CreateVolatilePotionHoverTip(__instance));
-    // }
 
     private static readonly SpireField<NPotion, Tween> AlmostInertTween = new(() => null);
 
@@ -397,7 +391,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionHolder), nameof(NPotionHolder.AddPotion))]
     [HarmonyPostfix]
     static void AddPotionPostfix(NPotionHolder __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         if (__instance.Potion is not { } potion) return;
         
@@ -412,7 +406,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionHolder), "OnFocus")]
     [HarmonyPostfix]
     static void OnFocusPostfix(NPotionHolder __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         if (__instance.Potion is not { } potion) return;
         
@@ -422,7 +416,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionHolder), "OnUnfocus")]
     [HarmonyPostfix]
     static void OnUnfocusPostfix(NPotionHolder __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         if (!CombatManager.Instance.IsInProgress) return;
         if (__instance.Potion is not { } potion) return;
@@ -434,7 +428,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionHolder), nameof(NPotionHolder.DiscardPotion))]
     [HarmonyPrefix]
     static void DiscardPotionPrefix(NPotionHolder __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         if (__instance.Potion is not { } potion) return;
         
@@ -446,7 +440,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NPotionHolder), nameof(NPotionHolder.RemoveUsedPotion))]
     [HarmonyPrefix]
     static void RemoveUsedPotionPrefix(NPotionHolder __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
         
         if (__instance.Potion is not { } potion) return;
         
@@ -469,7 +463,7 @@ public class VolatileVialsPatches {
     [HarmonyPatch(typeof(NRewardButton), nameof(NRewardButton.Reload))]
     [HarmonyPostfix]
     static void MakePotionRewardVolatile(NRewardButton __instance) {
-        if (!GlutonsAscensionLevel.VolatileVials.HasAscension()) return;
+        if (!GlutonsAscensionLevel.VolatileVials.HasAscension() && !GlutonsAscensionLevel.Blitz.VolatileVials.HasBlitzAscension()) return;
 
         foreach (var potion in __instance._iconContainer.GetChildren().OfType<NPotion>()) {
             _ = CombatCountLabel[potion];
