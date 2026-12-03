@@ -127,7 +127,7 @@ internal partial class NAscensionLock : TextureRect {
         var description = ModLocString("main_menu_ui", "UNLOCK_ASCENSION_ARROW.description");
         description.Add("Level",
             ascensionPanel.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz
-                ? GlutonsAscensionLevel.FirstGlutonBlitzAscensionLevel
+                ? GlutonsAscensionLevel.BaseMaxBlitzAscensionAllowed + 1
                 : GlutonsAscensionLevel.FirstGlutonAscensionLevel
         );
         description.Add("Target", GetTargetString(target));
@@ -194,7 +194,7 @@ internal partial class NAscensionLock : TextureRect {
 
         var confirmationPopup = NConfirmUnlockAscensionPopup.Create(
             __instance.BetaCompatGameMode == BetaCompatHelpers.GameModeBlitz
-                ? GlutonsAscensionLevel.FirstGlutonBlitzAscensionLevel 
+                ? GlutonsAscensionLevel.BaseMaxBlitzAscensionAllowed + 1
                 : GlutonsAscensionLevel.FirstGlutonAscensionLevel,
             GetTargetString(target),
             __instance
