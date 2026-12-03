@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Events;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
@@ -34,125 +35,36 @@ public class LockedInPatches {
     };
 
     private static void MakeDeckEternal(Player? player) {
-        foreach (var card in player?.Deck.Cards ?? []) {
+        var cards = player?.Deck.Cards.ToList() ?? [];
+        
+        foreach (var card in cards) {
             card.AddKeyword(CardKeyword.Eternal);
             LockedInEternalCards[card] = true;
         }
+        
+        // TODO: preview eternalized cards
+        // TaskHelper.RunSafely(PreviewCards(cards));
     }
-    
-    [HarmonyPatch(typeof(AncientEventModel), nameof(AncientEventModel.Done))]
-    [HarmonyPrefix]
-    static void FinalizeStartingDeckAsEternal(AncientEventModel __instance) {
-        if (!GlutonsAscensionLevel.LockedIn.HasAscension()) return;
 
+    // private static async Task PreviewCards(IEnumerable<CardModel> cards) {
+    //     await Cmd.CustomScaledWait(0.6f, 1.2f);
+    //     foreach (var card in cards) {
+    //         CardCmd.Preview(card, style: CardPreviewStyle.MessyLayout);
+    //         await Cmd.CustomScaledWait(0.1f, 0.2f);
+    //     }
+    // }
+    
+    [HarmonyPatch(typeof(EventModel), nameof(EventModel.SetEventFinished))]
+    [HarmonyPrefix]
+    static void FinalizeStartingDeckAsEternal(EventModel __instance) {
+        if (!GlutonsAscensionLevel.LockedIn.HasAscension() && !GlutonsAscensionLevel.Blitz.LockedIn.HasBlitzAscension()) return;
+        if (__instance is not AncientEventModel) return;
+        
         if (__instance.Owner is not { } player) return;
 
         // Must be the ancient in the first Act
         if (player.RunState.CurrentActIndex == 0) {
             MakeDeckEternal(player);
-        }
-    }
-
-    [HarmonyPatch]
-    static class BlitzOptionSelectedLockedInBetaCompatPatch {
-        [HarmonyPrepare]
-        static bool SupportsBlitz() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
-
-        // [HarmonyPatch(typeof(Neow), "OnBlitzOptionSelected")]
-        // [HarmonyPostfix]
-        // static void TARGET_METHODPostfix(Neow __instance) {
-        //     if (!GlutonsAscensionLevel.Blitz.LockedIn.HasAscension()) return;
-        //     if (!__instance.IsFinished) return;
-        //     
-        //     MakeDeckEternal(__instance.Owner);
-        // }
-
-        [HarmonyPatch(typeof(Neow), "OnBlitzOptionSelected", MethodType.Async)]
-        [HarmonyTranspiler]
-        static IEnumerable<CodeInstruction> FinalizeStartingDeckAsEternal(IEnumerable<CodeInstruction> instructions, ILGenerator generator) {
-            var codeMatcher = new CodeMatcher(instructions, generator);
-        
-            // call         instance void MegaCrit.Sts2.Core.Models.EventModel::SetEventFinished(class MegaCrit.Sts2.Core.Localization.LocString)
-            codeMatcher
-                .MatchStartForward(
-                    CodeMatch.Calls(AccessTools.Method(typeof(EventModel), nameof(EventModel.SetEventFinished)))
-                )
-                .ThrowIfInvalid("Could not find call to EventModel.SetEventFinished");
-
-            codeMatcher
-                .MatchEndBackwards(
-                    CodeMatch.Branches()
-                )
-                .ThrowIfInvalid("Could not find branch opcode");
-            
-            var setEventFinishedBlockStart = codeMatcher.Advance().Instruction;
-            var neowInstanceLocalIndex = setEventFinishedBlockStart.LocalIndex();
-            var setEventFinishedBlockLabels = setEventFinishedBlockStart.ExtractLabels();
-        
-            codeMatcher
-                .Insert(
-                    CodeInstruction.LoadLocal(neowInstanceLocalIndex),
-                    CodeInstruction.Call(AccessTools.PropertyGetter(typeof(Neow), nameof(Neow.Owner))),
-                    CodeInstruction.Call(() => MakeDeckEternal(null!))
-                )
-                .CreateLabelWithOffsets(0, out var noNeowModifiersLabel);
-           
-            codeMatcher
-                .SearchBackwards(instruction =>
-                    instruction.Branches(out var branchLabel)
-                        && branchLabel is not null
-                        && setEventFinishedBlockLabels.Contains((Label) branchLabel)
-                )
-                .ThrowIfInvalid($"Could not find branch opcode with any labels of {setEventFinishedBlockLabels.Join()}")
-                .Instruction.operand = noNeowModifiersLabel;
-        
-            return codeMatcher.Instructions();
-        }
-    }
-    
-    [HarmonyPatch]
-    static class BlitzModifierOptionSelectedLockedInBetaCompatPatch {
-        [HarmonyPrepare]
-        static bool SupportsBlitz() => BetaCompatHelpers.IsAtLeastVersion(BetaCompatHelpers.VERSION_113);
-        
-        // [HarmonyPatch(typeof(Neow), "OnModifierOptionSelected")]
-        // [HarmonyPostfix]
-        // static void TARGET_METHODPostfix(Neow __instance) {
-        //     if (!GlutonsAscensionLevel.Blitz.LockedIn.HasAscension()) return;
-        //     if (!__instance.IsFinished) return;
-        //     
-        //     MakeDeckEternal(__instance.Owner);
-        // }
-
-        [HarmonyPatch(typeof(Neow), "OnModifierOptionSelected", MethodType.Async)]
-        [HarmonyTranspiler]
-        static IEnumerable<CodeInstruction> FinalizeStartingDeckAsEternal(IEnumerable<CodeInstruction> instructions) {
-            var codeMatcher = new CodeMatcher(instructions);
-        
-            // call         instance void MegaCrit.Sts2.Core.Models.EventModel::SetEventFinished(class MegaCrit.Sts2.Core.Localization.LocString)
-            codeMatcher
-                .MatchStartForward(
-                    CodeMatch.Calls(AccessTools.Method(typeof(EventModel), nameof(EventModel.SetEventFinished)))
-                )
-                .ThrowIfInvalid("Could not find call to EventModel.SetEventFinished");
-                
-            codeMatcher
-                .MatchEndBackwards(
-                    CodeMatch.Branches()
-                )
-                .ThrowIfInvalid("Could not find branch opcode")
-                .Advance();
-            
-            var neowLocalIndex = codeMatcher.Instruction.LocalIndex();
-
-            codeMatcher
-                .InsertAndAdvance(
-                    CodeInstruction.LoadLocal(neowLocalIndex),
-                    CodeInstruction.Call(AccessTools.PropertyGetter(typeof(Neow), nameof(Neow.Owner))),
-                    CodeInstruction.Call(() => MakeDeckEternal(null!))
-                );
-        
-            return codeMatcher.Instructions();
         }
     }
     
