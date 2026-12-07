@@ -3,10 +3,10 @@
   "name": "Gluton's Ascensions",
   "author": "Gluton",
   "description": "Adds 10 new ascensions",
-  "version": "v1.7.2",
+  "version": "v1.7.3",
   "has_pck": true,
   "has_dll": true,
-  "min_game_version": "0.107.1",
+  "min_game_version": "0.111.0",
   "dependencies": [{"id": "BaseLib", "min_version": "3.3.5"}],
   "affects_gameplay": true
 }
