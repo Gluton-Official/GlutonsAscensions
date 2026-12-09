@@ -1,3 +1,4 @@
+using BaseLib.Extensions;
 using BaseLib.Utils;
 using GlutonsAscensions.Helpers;
 using Godot;
@@ -101,7 +102,7 @@ internal partial class NAscensionLock : TextureRect {
         if (CreateHoverTip(ascensionPanel) is { } hoverTip) {
             var hoverTipSet = NHoverTipSet.CreateAndShow(arrowButton, hoverTip, HoverTipAlignment.Right);
             foreach (var child in hoverTipSet?._textHoverTipContainer.GetChildren() ?? []) {
-                child.GetNodeOrNull<MegaRichTextLabel>("%Description")?.AddThemeFontSizeOverride("bold_font_size", 22);
+                child?.GetNodeOrNull<MegaRichTextLabel>("%Description")?.AddThemeFontSizeOverrideAll(22);
             }
         }
     }
@@ -136,15 +137,19 @@ internal partial class NAscensionLock : TextureRect {
     }
     
     private static string GetTargetString(object? target) {
-        if (target is CharacterModel targetCharacter) {
-            var bbCode = targetCharacter is RandomCharacter ? "jitter" : targetCharacter.GetAromaColorCode();
-            return $"[{bbCode}]{targetCharacter.Title.GetFormattedText()}[/{bbCode}]";
-        } else if (target is int gameMode && gameMode == BetaCompatHelpers.GameModeBlitz) {
-            var blitzString = new LocString("main_menu_ui", "BLITZ.title").GetFormattedText();
-            return $"[green]{blitzString}[/green]";
-        } else {
-            var multiplayerString = new LocString("main_menu_ui", "MULTIPLAYER").GetFormattedText();
-            return $"[gold]{multiplayerString}[/gold]";
+        switch (target) {
+            case CharacterModel targetCharacter: {
+                var bbCode = targetCharacter is RandomCharacter ? "jitter" : targetCharacter.GetAromaColorCode() ?? "b";
+                return $"[{bbCode}]{targetCharacter.Title.GetFormattedText()}[/{bbCode}]";
+            }
+            case int gameMode when gameMode == BetaCompatHelpers.GameModeBlitz: {
+                var blitzString = new LocString("main_menu_ui", "BLITZ.title").GetFormattedText();
+                return $"[green]{blitzString}[/green]";
+            }
+            default: {
+                var multiplayerString = new LocString("main_menu_ui", "MULTIPLAYER").GetFormattedText();
+                return $"[gold]{multiplayerString}[/gold]";
+            }
         }
     }
     

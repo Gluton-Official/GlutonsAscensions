@@ -7,14 +7,14 @@ using MegaCrit.Sts2.Core.Saves;
 namespace GlutonsAscensions.Helpers;
 
 public static partial class CharacterExtensions {
-    [GeneratedRegex(@"^\[sine\]\[(\w+)\]")]
+    [GeneratedRegex(@"^\[sine\]\[(?<color>\w+)\]")]
     private static partial Regex AromaColorCodePattern();
 
     extension(CharacterModel characterModel) {
-        public string GetAromaColorCode() {
+        public string? GetAromaColorCode() {
             var aromaPrinciple = new LocString("characters", characterModel.Id.Entry + ".aromaPrinciple");
-            var match = AromaColorCodePattern().Match(aromaPrinciple.GetRawText());
-            return match.Groups[1].Value;
+            var match = AromaColorCodePattern().Match(aromaPrinciple.GetRawText()) is { Success: true } m ? m : null;
+            return match?.Groups["color"].Value;
         }
         
         public CharacterStats? Stats => SaveManager.Instance.Progress.CharacterStats.GetValueOrDefault(characterModel.Id);
