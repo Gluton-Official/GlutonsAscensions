@@ -147,7 +147,7 @@ public static class VolatileVialsPatches {
     private static void StartAlmostInertAnimation(NPotion potion) {
         StopAlmostInertAnimation(potion);
         
-        var tween = potion.GetTree().CreateTween().SetLoops();
+        var tween = potion.CreateTween().SetLoops();
         tween.TweenCallback(Callable.From(potion.DoBounce)).SetDelay(5.0);
         AlmostInertTween[potion] = tween;
     }
