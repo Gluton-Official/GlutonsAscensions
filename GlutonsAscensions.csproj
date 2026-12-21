@@ -14,6 +14,7 @@
         <ResourcesDir>$(AssemblyName)Resources</ResourcesDir>
         <PckPackerSourceDir>$(ResourcesDir)/</PckPackerSourceDir>
         <SteamWorkshopModPath>$(SteamWorkshopUploaderPath)$(MSBuildProjectName)</SteamWorkshopModPath>
+        <AutoStashName>MSBuild-AutoStash</AutoStashName>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -96,6 +97,96 @@
         <CreateProperty Value="$(MSBuildProjectDirectory)/out/$(MSBuildProjectName).$(Version)">
             <Output TaskParameter="Value" PropertyName="BuildOutputBundleDir" />
         </CreateProperty>
+    </Target>
+
+    <!-- Stash And Restore Uncommitted Files Before And After Build -->
+    
+    <Target Name="CheckForUncommittedChanges">
+        <Exec Command="git status --porcelain -- &quot;:!*.csproj&quot; &quot;:!*.props&quot;"
+              ConsoleToMSBuild="true"
+              StandardOutputImportance="low"
+              EchoOff="true"
+              IgnoreExitCode="true">
+            <Output TaskParameter="ConsoleOutput" PropertyName="GitStatusOutput"/>
+        </Exec>
+        
+        <CreateProperty Value="true" Condition="'$(GitStatusOutput)' != ''">
+            <Output TaskParameter="Value" PropertyName="HasUncommittedChanges"/>
+        </CreateProperty>
+    </Target>
+
+    <Target Name="GitStashPush" DependsOnTargets="CheckForUncommittedChanges">
+        <Exec Command="git -c apply.whitespace=nowarn stash push -q -u -m &quot;$(AutoStashName)&quot; -- &quot;:!*.csproj&quot; &quot;:!*.props&quot;"
+              StandardOutputImportance="low"
+              StandardErrorImportance="low"
+              EchoOff="true"
+              Condition="'$(HasUncommittedChanges)' == 'true'"/>
+        
+        <Exec Command="git stash show &quot;stash^{/$(AutoStashName)}&quot; -u --name-only"
+              ConsoleToMSBuild="true"
+              StandardOutputImportance="low"
+              EchoOff="true">
+            <Output TaskParameter="ExitCode" PropertyName="StashShowExitCode"/>
+            <Output TaskParameter="ConsoleOutput" ItemName="StashedFilesList"/>
+        </Exec>
+
+        <PropertyGroup>
+            <StashedFilesCount>0</StashedFilesCount>
+            <StashedFilesCount Condition="'$(StashShowExitCode)' == '0' And '$(HasUncommittedChanges)' == 'true'">@(StashedFilesList->Count())</StashedFilesCount>
+        </PropertyGroup>
+        
+        <Message Text="[GitStashBeforeBuild] Stashed uncommitted changes across $(StashedFilesCount) files" Importance="high" Condition="'$(HasUncommittedChanges)' == 'true'"/>
+        
+        <OnError ExecuteTargets="GitStashPopAfterBuild" Condition="'$(HasUncommittedChanges)' == 'true'"/>
+    </Target>
+    
+    <Target Name="CheckForStashedFiles">
+        <Exec Command="git rev-parse --verify --quiet &quot;stash^{/$(AutoStashName)}"
+              IgnoreExitCode="true">
+            <Output TaskParameter="ExitCode" PropertyName="HasStash"/>
+        </Exec>
+        
+        <Exec Command="git stash show &quot;stash^{/$(AutoStashName)}&quot; -u --name-only"
+              ConsoleToMSBuild="true"
+              StandardOutputImportance="low"
+              EchoOff="true"
+              Condition="'$(HasStash)' == '0'">
+            <Output TaskParameter="ConsoleOutput" ItemName="GitStashList"/>
+        </Exec>
+        
+        <PropertyGroup>
+            <StashedFilesCount>0</StashedFilesCount>
+            <StashedFilesCount Condition="'$(HasStash)' == '0'">@(GitStashList->Count())</StashedFilesCount>
+        </PropertyGroup>
+
+        <CreateProperty Value="true" Condition="'$(StashedFilesCount)' != '0'">
+            <Output TaskParameter="Value" PropertyName="HasStashedChanges"/>
+        </CreateProperty>
+
+        <CreateProperty Value="$(StashedFilesCount)" Condition="'$(HasStashedChanges)' == 'true'">
+            <Output TaskParameter="Value" PropertyName="StashedFilesCount"/>
+        </CreateProperty>
+        
+        <Message Text="[CheckForStashedFiles] $(StashedFilesCount) stashed files" Importance="high" Condition="'$(HasStash)' == '0'"/>
+    </Target>
+    
+    <Target Name="GitStashPop" AfterTargets="UploadToSteamWorkshop" DependsOnTargets="CheckForStashedFiles">
+        <Exec Command="git stash list &quot;stash^{/$(AutoStashName)}&quot; -u --name-only"
+              ConsoleToMSBuild="true"
+              StandardOutputImportance="low"
+              EchoOff="true"
+              Condition="'$(HasStashedChanges)' == 'true'">
+            <Output TaskParameter="ConsoleOutput" ItemName="PoppedFilesList"/>
+        </Exec>
+        
+        <PropertyGroup>
+            <PoppedFilesCount>0</PoppedFilesCount>
+            <PoppedFilesCount Condition="'$(HasStashedChanges)' == 'true'">@(PoppedFilesList->Count())</PoppedFilesCount>
+        </PropertyGroup>
+        
+        <Exec Command="git stash pop --quiet" Condition="'$(HasStashedChanges)' == 'true'"/>
+        
+        <Message Text="[GitStashPopAfterBuild] Restored changes across $(PoppedFilesCount) stashed files" Importance="high" Condition="'$(HasStashedChanges)' == 'true'"/>
     </Target>
 
     <!-- Collect Mod Files -->
