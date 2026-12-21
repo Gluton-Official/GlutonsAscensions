@@ -41,11 +41,10 @@ public static class ReflectionExtensions {
     }
 
     extension(MethodBase baseMethod) {
-        /// <param name="searchAllTypes">If false, only searches the assembly of the base method's declaring type</param>
+        /// <param name="searchAllAssemblies">If false, only searches the assembly of the base method's declaring type</param>
         /// <returns>The base method and all methods that override it</returns>
-        public IEnumerable<MethodBase> FindOverrides(bool searchAllTypes = false) {
-            GlutonsAscensionsMod.Logger.Debug($"Searching {(searchAllTypes ? "all assemblies " : "")}for overrides of: {baseMethod?.DeclaringType?.FriendlyName}::{baseMethod?.Name}");
-            if (baseMethod is null) yield break;
+        public IEnumerable<MethodBase> FindOverrides(bool searchAllAssemblies = false) {
+            GlutonsAscensionsMod.Logger.Debug($"Searching {(searchAllAssemblies ? "all assemblies " : "")}for overrides of: {baseMethod.DeclaringType?.FriendlyName}::{baseMethod.Name}");
             if (baseMethod.HasMethodBody()) {
                 GlutonsAscensionsMod.Logger.Debug("  Including base method");
                 yield return baseMethod;
@@ -55,20 +54,20 @@ public static class ReflectionExtensions {
                 yield break;
             }
 
-            foreach (var method in (searchAllTypes ? AccessTools.AllTypes() : baseType.Assembly.GetTypes())
+            foreach (var method in (searchAllAssemblies ? AccessTools.AllTypes() : baseType.Assembly.GetTypes())
                 .Where(type => type.IsClass && !type.IsAbstract && type.IsAssignableTo(baseType))
                 .Select(type => {
                     var method = AccessTools.DeclaredMethod(type, baseMethod.Name);
                     if (method is null) GlutonsAscensionsMod.Logger.Debug($"  {type.FriendlyName} inherits {baseMethod.Name}");
                     return method;
                 })
+                .OfType<MethodInfo>()
                 .Where(method =>
-                    method is not null &&
                     method.HasMethodBody() &&
                     method.GetBaseDefinition() == baseMethod
                 )
             ) {
-                GlutonsAscensionsMod.Logger.Debug($"Found: {method!.DeclaringType?.FriendlyName}::{method.Name}");
+                GlutonsAscensionsMod.Logger.Debug($"Found: {method.DeclaringType?.FriendlyName}::{method.Name}");
                 yield return method;
             }
         }
